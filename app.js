@@ -10,18 +10,20 @@ async function json(url,opts){const r=await fetch(url,opts);if(!r.ok)throw Error
 async function query(id,params){return json(base+id+'/query?'+new URLSearchParams({where:'1=1',f:'json',returnGeometry:'false',...params}))}
 async function lookup(id,fields){const r=await query(id,{outFields:fields});return new Map(r.features.map(f=>[String(f.attributes.kod),f.attributes]))}
 async function loadFeatures(){
+ try{const local=await json('./data/obce.geojson');if(local.type==='FeatureCollection'&&local.features.length>=6000&&local.features.every(f=>f.geometry&&f.properties.id))return local.features;}catch(e){console.info('Lokální data zatím nejsou dostupná',e.message)}
+ try{const cache=await caches.open('obce-geometry-v1');const hit=await cache.match('https://anlexcz.github.io/obce/data/cache-v1.json');if(hit){const j=await hit.json();if(Date.now()-j.time<7*86400000&&j.features.length>=6000)return j.features}}catch(e){console.info('Cache nedostupná',e.message)}
  const where='statuskod <> 1';
  const [districts,pous,orps,regions,count]=await Promise.all([lookup(15,'kod,nazev,vusc'),lookup(13,'kod,orp'),lookup(14,'kod,nazev,vusc'),lookup(17,'kod,nazev'),query(12,{where,returnCountOnly:'true'})]);
  if(!Number.isInteger(count.count)||count.count<6000)throw Error('Neočekávaný počet obcí');
- let all=[];
- for(let offset=0;offset<count.count;offset+=500){
+ let all=[]; const offsets=Array.from({length:Math.ceil(count.count/500)},(_,i)=>i*500);
+ for(let start=0;start<offsets.length;start+=4){await Promise.all(offsets.slice(start,start+4).map(async offset=>{
   const r=await query(12,{where,f:'geojson',returnGeometry:'true',outFields:'kod,nazev,okres,pou',outSR:'4326',maxAllowableOffset:'0.00015',geometryPrecision:'5',orderByFields:'kod',resultOffset:String(offset),resultRecordCount:'500'});
   if(!Array.isArray(r.features))throw Error('Chybí geometrie obcí');
   all.push(...r.features); message('Načítám hranice: '+fmt(all.length)+' / '+fmt(count.count));
- }
+ }));}
  if(all.length!==count.count||new Set(all.map(f=>f.properties.kod)).size!==count.count||all.some(f=>!f.geometry))throw Error('Neúplná nebo duplicitní data obcí');
  for(const f of all){const p=f.properties,d=districts.get(String(p.okres)),o=orps.get(String(pous.get(String(p.pou))?.orp));p.id=String(p.kod);p.okres=d?.nazev??(p.id==='554782'?'Praha':'Nezařazeno');p.orp=o?.nazev??(p.id==='554782'?'Praha':'Nezařazeno');p.kraj=regions.get(String(o?.vusc??d?.vusc))?.nazev??(p.id==='554782'?'Hlavní město Praha':'Nezařazeno')}
- return all.sort((a,b)=>a.properties.nazev.localeCompare(b.properties.nazev,'cs'));
+ all.sort((a,b)=>a.properties.nazev.localeCompare(b.properties.nazev,'cs'));try{const cache=await caches.open('obce-geometry-v1');await cache.put('https://anlexcz.github.io/obce/data/cache-v1.json',new Response(JSON.stringify({time:Date.now(),features:all}),{headers:{'Content-Type':'application/json'}}))}catch(e){console.info('Cache se nepodařilo uložit',e.message)}return all;
 }
 function decode(s){return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0))))}
 function encode(a){return btoa(JSON.stringify(a)+'\n')}
@@ -38,7 +40,7 @@ function renderStats(){const k=$('group').value,groups=new Map();for(const f of 
 function render(){if(!ready)return;const n=features.length,v=features.filter(f=>visited.has(f.properties.id)).length,p=n?100*v/n:0;$('done').textContent=fmt(v);$('left').textContent=fmt(n-v);$('pct').textContent=p.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' %';$('progress').style.width=p+'%';if(route==='mapa')redrawMap();if(route==='seznam')renderTable();if(route==='statistiky')renderStats()}
 async function save(id,value){for(let attempt=0;attempt<3;attempt++){const r=await remote();if(value)r.set.add(id);else r.set.delete(id);const response=await fetch(api,{method:'PUT',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify({message:(value?'Navštíveno: ':'Odebrána návštěva: ')+id,content:encode([...r.set].sort()),sha:r.sha,branch:'main'})});if(response.ok)return r.set;if(response.status!==409&&response.status!==422)throw Error('HTTP '+response.status)}throw Error('Konflikt při ukládání')}
 function toggle(id){if(!token||!ready||pending)return;const value=!visited.has(id);pending++;message('Ukládám změnu…');$('unlock').disabled=true;queue=queue.then(async()=>{try{visited=await save(id,value);message('Změna uložena na GitHub.');render()}catch(e){message('Změna nebyla uložena: '+e.message)}finally{pending--;$('unlock').disabled=false}})}
-function navigate(){route=['mapa','seznam','statistiky'].includes(location.hash.slice(1))?location.hash.slice(1):'mapa';for(const k of ['mapa','seznam','statistiky'])$(k).hidden=k!==route;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+route));if(route==='mapa')requestAnimationFrame(()=>map.invalidateSize());render()}
+function navigate(){route=['mapa','seznam','statistiky'].includes(location.hash.slice(1))?location.hash.slice(1):'mapa';document.body.classList.toggle('map-view',route==='mapa');for(const k of ['mapa','seznam','statistiky'])$(k).hidden=k!==route;document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('active',a.hash==='#'+route));if(route==='mapa')requestAnimationFrame(()=>map.invalidateSize());render()}
 window.addEventListener('hashchange',navigate);
 for(const k of ['search','state','kraj','okres','orp'])$(k).addEventListener(k==='search'?'input':'change',()=>{page=0;render()});
 $('reset').onclick=()=>{for(const k of ['search','state','kraj','okres','orp'])$(k).value='';page=0;render()};
@@ -47,4 +49,4 @@ $('unlock').onclick=()=>{if(!ready)return;if(token){token='';$('unlock').textCon
 $('cancel').onclick=()=>{$('token').value='';$('auth').close()};
 $('login').onclick=async()=>{token=$('token').value.trim();$('token').value='';$('login').disabled=true;try{if(!token)throw Error('Chybí token');visited=(await remote()).set;$('auth').close();$('unlock').textContent='Ukončit editaci';message('Editační režim aktivní. Změny se ukládají ihned.');render()}catch(e){token='';message('Odemknutí selhalo: '+e.message);$('auth').close()}finally{$('login').disabled=false}};
 async function init(){try{$('unlock').disabled=true;const a=await json('https://raw.githubusercontent.com/anlexcz/obce/main/data/navstiveno.json?ts='+Date.now(),{cache:'no-store'});if(!Array.isArray(a))throw Error('Neplatná evidence');visited=new Set(a.map(String));features=await loadFeatures();filters();ready=true;$('unlock').disabled=false;message('Načteno '+fmt(features.length)+' obcí.');navigate()}catch(e){message('Načtení selhalo: '+e.message+' — obnov stránku.');$('unlock').disabled=true}}
-navigate();init();
+new ResizeObserver(()=>{if(route==='mapa')map.invalidateSize({pan:false})}).observe($('map'));navigate();init();
