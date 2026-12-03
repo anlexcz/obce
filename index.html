@@ -4,7 +4,22 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">
 <style>
 *{box-sizing:border-box}body{margin:0;font:16px Barlow,Arial,sans-serif;background:#f4f4f2;color:#202020}header,nav,.toolbar,.summary{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#202020;color:white;padding:14px 24px;justify-content:space-between}header h1{margin:0;font-size:26px;letter-spacing:2px}nav a{color:white;text-decoration:none;padding:8px 12px;border-bottom:3px solid transparent}nav a.active{border-color:#ff3600}button,input,select{font:inherit;border:1px solid #bbb;border-radius:0;padding:9px;background:white;color:#222}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}#unlock{background:#ff3600;color:white;border:0}main{max-width:1600px;margin:auto;padding:16px}.summary{background:white;padding:15px;justify-content:space-around}.summary div{flex:1;min-width:100px}.summary strong{display:block;font-size:32px;color:#ff3600}.progress{height:5px;background:#ddd}.progress i{display:block;height:100%;background:#ff3600}.toolbar{margin:12px 0}.toolbar input{flex:1;min-width:180px}.toolbar select{max-width:100%}#map{height:65vh;min-height:320px;background:#ddd}#message{padding:10px 0;min-height:40px}#legend{padding:10px;background:white}.swatch{display:inline-block;width:14px;height:14px;margin:0 6px 0 15px;vertical-align:middle}table{width:100%;border-collapse:collapse;background:white}th,td{text-align:left;padding:10px;border-bottom:1px solid #ddd}th{background:#eee}td button{padding:5px 8px}#tablewrap{overflow:auto}.pagination{display:flex;align-items:center;gap:10px;padding:12px 0}.statrow{display:grid;grid-template-columns:minmax(100px,1fr) 2fr 105px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #ddd}.statrow .progress{height:10px}footer{padding:16px;color:#555;font-size:13px}dialog{border:1px solid #bbb;max-width:95vw;width:430px}dialog input{width:100%;margin:12px 0}dialog::backdrop{background:#0008}[hidden]{display:none!important}@media(max-width:600px){header{padding:10px}main{padding:8px}nav{gap:0}nav a{padding:8px}.summary strong{font-size:24px}.toolbar>*{flex:1 1 45%}#map{height:58vh}}
-</style></head><body>
+
+/* Map view fills the available viewport; other views scroll normally. */
+body.map-view{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+body.map-view header{flex:none}
+body.map-view main{flex:1;min-height:0;width:100%;max-width:none;display:flex;flex-direction:column;padding:10px 14px}
+body.map-view .summary{padding:8px 14px;flex:none}
+body.map-view .summary strong{font-size:26px}
+body.map-view .progress,body.map-view .toolbar,body.map-view #message{flex:none}
+body.map-view #message{min-height:0;padding:4px 0;font-size:13px}
+body.map-view .toolbar{margin:5px 0 8px}
+body.map-view #mapa{flex:1;min-height:0;display:flex;flex-direction:column}
+body.map-view #map{height:auto;min-height:0;flex:1}
+body.map-view #legend{flex:none;padding:5px 8px;font-size:13px}
+body.map-view footer{flex:none;padding:3px 14px;font-size:11px}
+@media(max-width:600px){body.map-view main{padding:5px}body.map-view .toolbar{gap:4px}body.map-view .toolbar input,body.map-view .toolbar select,body.map-view .toolbar button{min-width:0;padding:5px;font-size:13px}body.map-view .summary{gap:4px;padding:5px}body.map-view .summary div{min-width:0;font-size:12px}body.map-view .summary strong{font-size:21px}body.map-view header{gap:5px}body.map-view #legend{font-size:11px}}
+</style></head><body class="map-view">
 <header><h1>OBCE</h1><nav aria-label="Navigace"><a href="#mapa">Mapa</a><a href="#seznam">Seznam</a><a href="#statistiky">Statistiky</a></nav><button id="unlock">Odemknout editaci</button></header>
 <main><section class="summary"><div>Navštíveno<strong id="done">–</strong></div><div>Zbývá<strong id="left">–</strong></div><div>Dokončeno<strong id="pct">–</strong></div></section><div class="progress"><i id="progress"></i></div>
 <div id="message" role="status">Načítám data…</div>
